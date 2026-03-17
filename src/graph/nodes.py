@@ -1,4 +1,4 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from src.game_state import GameState
 from src.player import Player
 from src.role import Phase, NightActionPhase, DayActionPhase
@@ -113,4 +113,113 @@ def check_win(state: GameContext) -> GameContext:
         game_state.day_number += 1
         game_state.phase = Phase.NIGHT
         game_state.night_phase = NightActionPhase.WEREWOLF
+    return state
+
+
+# AI 集成相关函数
+from src.ai.llm_client import LLMClient
+from src.ai.personality import Personality
+from src.roles import get_role_handler
+from src.ui.console import ConsoleInterface
+import random
+
+# 全局 LLM 客户端
+_llm_client = None
+_personality_cache = {}
+
+def set_llm_client(client: LLMClient):
+    """设置全局 LLM 客户端"""
+    global _llm_client
+    _llm_client = client
+
+def get_or_create_personality(player_id: int) -> Personality:
+    """获取或创建玩家性格（使用 player_id 作为种子）"""
+    if player_id not in _personality_cache:
+        random.seed(player_id)
+        _personality_cache[player_id] = Personality.random()
+    return _personality_cache[player_id]
+
+def generate_ai_speech(player, game_state) -> str:
+    """生成 AI 玩家发言"""
+    if _llm_client is None:
+        return "（AI 模拟发言）"
+
+    handler = get_role_handler(player)
+    personality = get_or_create_personality(player.id)
+
+    player_context = handler.get_speech_prompt(game_state)
+    modified_prompt = personality.modify_prompt(player_context)
+
+    # 添加游戏历史
+    game_context = ""
+    if game_state.all_speeches:
+        game_context = "之前的发言:\n" + "\n".join([
+            f"{s['player_name']}: {s['speech']}"
+            for s in game_state.all_speeches[-10:]
+        ])
+
+    try:
+        speech = _llm_client.generate_speech(
+            player_context=modified_prompt,
+            game_context=game_context,
+            personality_context=personality.get_speech_prompt_base()
+        )
+        return speech
+    except Exception as e:
+        print(f"AI 生成发言失败: {e}")
+        return "（AI 发言生成失败）"
+
+def generate_ai_decision(player, game_state, action_type: str) -> Optional[int]:
+    """生成 AI 决策"""
+    if _llm_client is None:
+        # 模拟决策：随机选择
+        alive = game_state.get_alive_players()
+        targets = [p for p in alive if p.id != player.id]
+        if targets:
+            return random.choice(targets).id
+        return None
+
+    handler = get_role_handler(player)
+    decision_context = handler.get_night_action_prompt(game_state)
+
+    try:
+        decision = _llm_client.generate_decision(
+            decision_context=decision_context,
+            options=[str(p.id) for p in game_state.get_alive_players() if p.id != player.id],
+            decision_type=action_type
+        )
+        # 尝试解析决策
+        for p in game_state.get_alive_players():
+            if p.id != player.id and str(p.id) in decision:
+                return p.id
+        return None
+    except Exception as e:
+        print(f"AI 生成决策失败: {e}")
+        return None
+
+# 修改发言阶段节点
+def speech_phase(state: GameContext) -> GameContext:
+    """发言阶段"""
+    game_state = state["game_state"]
+    game_state.day_phase = DayActionPhase.SPEECH
+    print("\n--- 发言阶段 ---")
+
+    # 按顺序让每个存活玩家发言
+    for player in game_state.get_alive_players():
+        if player.is_user:
+            # 用户发言
+            speech = ConsoleInterface.get_text_input(f"[{player.name}] 请输入你的发言:")
+        else:
+            # AI 发言
+            speech = generate_ai_speech(player, game_state)
+            ConsoleInterface.show_speech(player, speech)
+
+        # 记录发言
+        game_state.all_speeches.append({
+            "player_id": player.id,
+            "player_name": player.name,
+            "speech": speech,
+            "day": game_state.day_number
+        })
+
     return state
