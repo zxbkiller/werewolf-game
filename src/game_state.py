@@ -22,6 +22,12 @@ class GameState:
     witch_poison_target: Optional[int] = None  # 女巫毒杀目标
     hunter_shoot_target: Optional[int] = None  # 猎人射击目标
 
+    # 猎人状态追踪
+    hunter_killed_by_wolf: bool = False  # 猎人是否被狼人击杀（夜间）
+    hunter_killed_by_poison: bool = False  # 猎人是否被毒杀
+    hunter_voted_out: bool = False  # 猎人是否被投出（白天）
+    hunter_can_shoot: bool = True  # 猎人是否可以射击（被毒杀时不能射击）
+
     # 发言记录
     all_speeches: List[Dict[str, str]] = field(default_factory=list)
 
@@ -41,6 +47,21 @@ class GameState:
             if p.id == player_id:
                 return p
         return None
+
+    def get_player_by_role(self, role: Role) -> Optional[Player]:
+        """根据角色获取玩家"""
+        for p in self.players:
+            if p.role == role:
+                return p
+        return None
+
+    def hunter_should_shoot_at_night(self) -> bool:
+        """检查猎人在夜间是否应该射击（被狼人击杀且非毒杀）"""
+        return self.hunter_killed_by_wolf and not self.hunter_killed_by_poison
+
+    def hunter_should_shoot_at_day(self) -> bool:
+        """检查猎人在白天是否应该射击（被投出）"""
+        return self.hunter_voted_out
 
     def get_alive_players(self) -> List[Player]:
         """获取存活玩家列表"""

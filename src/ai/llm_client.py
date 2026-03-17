@@ -1,5 +1,5 @@
 import os
-from typing import Optional, Dict, Any
+from typing import Optional
 
 # 延迟导入 langchain_openai，只在非 mock 模式下导入
 _llm_module = None
@@ -21,7 +21,7 @@ def _get_llm_module():
 class LLMClient:
     """LLM 客户端封装"""
 
-    def __init__(self, api_key: Optional[str] = None, model: str = "deepseek-chat", mock: bool = False):
+    def __init__(self, api_key: Optional[str] = None, model: str = "deepseek-v3.2", mock: bool = False):
         """
         初始化 LLM 客户端
 
@@ -47,14 +47,14 @@ class LLMClient:
             model=model,
             api_key=self.api_key,
             base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
-            temperature=0.7,
+            temperature=0.8,
         )
 
     def generate_response(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        max_tokens: int = 500
+            self,
+            system_prompt: str,
+            user_prompt: str,
+            max_tokens: int = 500
     ) -> str:
         """
         生成回复
@@ -80,10 +80,10 @@ class LLMClient:
         return response.content
 
     def generate_speech(
-        self,
-        player_context: str,
-        game_context: str,
-        personality_context: str
+            self,
+            player_context: str,
+            game_context: str,
+            personality_context: str
     ) -> str:
         """
         生成玩家发言
@@ -113,10 +113,10 @@ class LLMClient:
         return self.generate_response(system_prompt, user_prompt)
 
     def generate_decision(
-        self,
-        decision_context: str,
-        options: list,
-        decision_type: str = "select"
+            self,
+            decision_context: str,
+            options: list,
+            decision_type: str = "select"
     ) -> str:
         """
         生成决策
