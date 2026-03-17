@@ -65,6 +65,9 @@ def create_game_graph() -> CompiledStateGraph[Any, Any, Any, Any]:
         "night_settlement": "night_settlement"
     })
 
+    # 猎人夜间射击后继续夜间结算
+    workflow.add_edge("hunter_night_action", "night_settlement")
+
     workflow.add_edge("night_settlement", "day_phase_start")
 
     # 白天流程
@@ -84,6 +87,9 @@ def create_game_graph() -> CompiledStateGraph[Any, Any, Any, Any]:
         "hunter_day_action": "hunter_day_action",
         "check_win": "check_win"
     })
+
+    # 猎人白天射击后检查胜负
+    workflow.add_edge("hunter_day_action", "check_win")
 
     # 胜利检查
     def should_continue(state: GameGraphState) -> str:
