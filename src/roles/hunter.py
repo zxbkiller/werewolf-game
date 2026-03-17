@@ -38,6 +38,14 @@ class HunterHandler(RoleHandler):
 
         return {"action": "shoot", "target": None, "success": True, "reason": "no_shoot"}
 
+    def get_night_action_prompt(self, game_state: GameState) -> str:
+        """猎人夜间行动（猎人晚上不主动行动，被杀后才射击）"""
+        return "你是猎人，今晚你没有被杀，请安心休息。等待白天发言。"
+
+    def process_night_action(self, game_state: GameState, target_id: Optional[int]) -> Dict[str, Any]:
+        """处理猎人夜间行动（猎人晚上不行动）"""
+        return {"action": "none", "target": None}
+
     def get_speech_prompt(self, game_state: GameState) -> str:
         """猎人发言"""
         return f"""你是 {self.player.name}，猎人。

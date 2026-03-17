@@ -1,5 +1,11 @@
 import os
+import logging
 from typing import Optional
+
+from src.logging_config import get_logger
+
+# 创建模块日志器
+logger = get_logger(__name__)
 
 # 延迟导入 langchain_openai，只在非 mock 模式下导入
 _llm_module = None
@@ -76,7 +82,18 @@ class LLMClient:
             lm['HumanMessage'](content=user_prompt)
         ]
 
+        logger.debug("=" * 60)
+        logger.debug(f"[LLM Request] model={self.model}")
+        logger.debug(f"[LLM Request] system_prompt:\n{system_prompt}")
+        logger.debug(f"[LLM Request] user_prompt:\n{user_prompt}")
+        logger.debug("=" * 60)
+
         response = self.llm.invoke(messages)
+
+        logger.debug("=" * 60)
+        logger.debug(f"[LLM Response] content:\n{response.content}")
+        logger.debug("=" * 60)
+
         return response.content
 
     def generate_speech(

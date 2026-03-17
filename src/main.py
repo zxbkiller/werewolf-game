@@ -1,14 +1,20 @@
 import os
 import sys
+import logging
 
 # 添加项目根目录到路径
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from src.logging_config import setup_logging
 from src.game_state import GameState
 from src.role import Role, Phase
 from src.graph.game_graph import get_game_graph
 from src.ui.console import ConsoleInterface
 from src.ai.llm_client import LLMClient
+
+# 初始化日志系统
+setup_logging(logging.DEBUG)
+logger = logging.getLogger(__name__)
 
 
 def select_user_role() -> Role:
@@ -47,13 +53,25 @@ def init_llm_client() -> LLMClient:
 
 def main():
     """主函数"""
+    logger.info("===== 游戏启动 =====")
+
     # 初始化
     user_role = select_user_role()
+    logger.info(f"用户选择角色: {user_role.value}")
+
     llm_client = init_llm_client()
+    if llm_client:
+        logger.info("LLM 客户端初始化成功")
+    else:
+        logger.info("使用 Mock 模式运行")
 
     # 创建游戏状态
     game_state = GameState()
     game_state.assign_roles(user_role=user_role)
+
+    # 记录玩家分配
+    for p in game_state.players:
+        logger.debug(f"玩家分配: {p.name} - {p.role.value} (is_user={p.is_user}, is_werewolf={p.is_werewolf})")
 
     # 显示用户信息
     user = [p for p in game_state.players if p.is_user][0]

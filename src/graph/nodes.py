@@ -1,27 +1,43 @@
 from typing import Dict, Any, Optional
+import logging
+
 from src.game_state import GameState
 from src.player import Player
 from src.role import Phase, NightActionPhase, DayActionPhase, Role
+from src.logging_config import get_logger
+
+# 创建模块日志器
+logger = get_logger(__name__)
 
 # 定义游戏状态字典类型
 GameContext = Dict[str, Any]
 
 def init_game(state: GameContext) -> GameContext:
     """初始化游戏"""
+    logger.info("=" * 50)
+    logger.info("开始初始化游戏")
+    logger.info("=" * 50)
+
     game_state = state["game_state"]
     game_state.day_number = 1
     game_state.phase = Phase.NIGHT
     game_state.night_phase = NightActionPhase.WEREWOLF
+
+    logger.info(f"游戏初始化完成: 第 {game_state.day_number} 天, {game_state.phase.value} 阶段")
+    logger.debug(f"玩家列表: {[p.name for p in game_state.players]}")
+
     print(f"\n=== 第 {game_state.day_number} 天晚上 ===")
     return state
 
 def werewolf_action(state: GameContext) -> GameContext:
     """狼人行动阶段"""
+    logger.info(">>> 进入狼人行动阶段")
     from src.ui.console import ConsoleInterface
 
     game_state = state["game_state"]
     # 如果是新一轮夜间，显示天数
     if game_state.phase == Phase.NIGHT and game_state.night_phase == NightActionPhase.WEREWOLF:
+        logger.debug(f"第 {game_state.day_number} 天晚上 - 狼人阶段")
         print(f"\n=== 第 {game_state.day_number} 天晚上 ===")
     print("\n--- 狼人行动阶段 ---")
 
@@ -78,11 +94,15 @@ def werewolf_action(state: GameContext) -> GameContext:
         game_state.wolf_kill_target = target_id
         target = game_state.get_player(target_id)
         print(f"狼人选择击杀 [{target.name}]")
+        logger.info(f"狼人行动结束: 击杀目标 = {target.name} (id={target_id})")
+    else:
+        logger.info("狼人行动结束: 无击杀目标")
 
     return state
 
 def seer_action(state: GameContext) -> GameContext:
     """预言家行动阶段"""
+    logger.info(">>> 进入预言家查验阶段")
     from src.ui.console import ConsoleInterface
 
     game_state = state["game_state"]
@@ -92,6 +112,7 @@ def seer_action(state: GameContext) -> GameContext:
     # 获取预言家
     seer = game_state.get_player_by_role(Role.SEER)
     if not seer or not seer.is_alive:
+        logger.info("预言家行动结束: 预言家已死亡")
         return state
 
     # 获取可选的查验目标（排除自己）
@@ -136,6 +157,7 @@ def seer_action(state: GameContext) -> GameContext:
         is_werewolf = target.is_werewolf
         result = "狼人" if is_werewolf else "好人"
         print(f"查验结果：[{target.name}] 是 {result}")
+        logger.info(f"预言家行动结束: 查验 {target.name}, 结果={result}")
         game_state.seer_check_result = {
             "target_id": target_id,
             "target_name": target.name,
@@ -146,6 +168,7 @@ def seer_action(state: GameContext) -> GameContext:
 
 def witch_action(state: GameContext) -> GameContext:
     """女巫行动阶段"""
+    logger.info(">>> 进入女巫行动阶段")
     from src.ui.console import ConsoleInterface
 
     game_state = state["game_state"]
@@ -155,6 +178,7 @@ def witch_action(state: GameContext) -> GameContext:
     # 获取女巫
     witch = game_state.get_player_by_role(Role.WITCH)
     if not witch or not witch.is_alive:
+        logger.info("女巫行动结束: 女巫已死亡")
         return state
 
     # 显示被杀信息
@@ -166,6 +190,8 @@ def witch_action(state: GameContext) -> GameContext:
         print("今晚无玩家被杀")
 
     # 女巫决定是否使用解药
+    # 注意：女巫每晚只能使用一种药，不能同时使用两种药
+    use_save = False
     if not game_state.witch_save_used and game_state.wolf_kill_target:
         # 有玩家被杀且解药未使用
         if witch.is_user:
@@ -184,9 +210,12 @@ def witch_action(state: GameContext) -> GameContext:
             print(f"女巫使用了解药，[{killed.name}] 被救活")
             # 取消击杀目标
             game_state.wolf_kill_target = None
+            logger.info(f"女巫使用解药救活 {killed.name}")
 
-    # 女巫决定是否使用毒药
-    if not game_state.witch_poison_used:
+    # 女巫决定是否使用毒药（前提：没有使用解药）
+    # 女巫每晚只能使用一种药
+    use_poison = False
+    if not game_state.witch_poison_used and not use_save:
         # 可以使用毒药
         alive_others = [p for p in game_state.get_alive_players() if p.id != witch.id]
         if alive_others:
@@ -251,6 +280,7 @@ def hunter_night_action(state: GameContext) -> GameContext:
                 target = game_state.get_player(target_id)
                 game_state.hunter_shoot_target = target_id
                 print(f"猎人射击了 [{target.name}]")
+                game_state.kill_player(target_id)  # 标记目标玩家死亡
     elif not hunter.is_alive and not game_state.hunter_can_shoot:
         print(f"猎人 [{hunter.name}] 被毒杀，无法射击")
 
@@ -261,6 +291,7 @@ def hunter_night_action(state: GameContext) -> GameContext:
 
 def night_settlement(state: GameContext) -> GameContext:
     """夜间结算"""
+    logger.info(">>> 进入夜间结算阶段")
     game_state = state["game_state"]
     print("\n--- 夜间结算 ---")
 
@@ -272,6 +303,7 @@ def night_settlement(state: GameContext) -> GameContext:
         killed_player = game_state.get_player(game_state.wolf_kill_target)
         if killed_player:
             killed_players.append(killed_player)
+            logger.debug(f"狼人击杀目标: {killed_player.name}")
             # 检查是否是猎人
             if killed_player.role == Role.HUNTER:
                 game_state.hunter_killed_by_wolf = True
@@ -281,6 +313,7 @@ def night_settlement(state: GameContext) -> GameContext:
         poisoned_player = game_state.get_player(game_state.witch_poison_target)
         if poisoned_player:
             killed_players.append(poisoned_player)
+            logger.debug(f"女巫毒杀目标: {poisoned_player.name}")
             # 检查是否是猎人被毒杀
             if poisoned_player.role == Role.HUNTER:
                 game_state.hunter_killed_by_poison = True
@@ -289,12 +322,15 @@ def night_settlement(state: GameContext) -> GameContext:
     # 执行死亡
     for player in killed_players:
         print(f"[{player.name}] 死亡")
+        logger.info(f"夜间死亡: {player.name} ({player.role.value})")
         game_state.kill_player(player.id)
 
+    logger.info(f"夜间结算完成: 共 {len(killed_players)} 人死亡")
     return state
 
 def day_phase_start(state: GameContext) -> GameContext:
     """白天阶段开始"""
+    logger.info(f">>> 进入第 {state['game_state'].day_number} 天白天阶段")
     game_state = state["game_state"]
     game_state.phase = Phase.DAY
     game_state.day_phase = DayActionPhase.DEATH_ANNOUNCEMENT
@@ -319,6 +355,7 @@ def death_announcement(state: GameContext) -> GameContext:
 
 def voting_phase(state: GameContext) -> GameContext:
     """投票阶段"""
+    logger.info(">>> 进入投票阶段")
     from src.ui.console import ConsoleInterface
 
     game_state = state["game_state"]
@@ -330,6 +367,7 @@ def voting_phase(state: GameContext) -> GameContext:
 
     # 获取存活玩家
     alive_players = game_state.get_alive_players()
+    logger.debug(f"存活玩家: {[p.name for p in alive_players]}")
 
     if len(alive_players) <= 1:
         print("存活玩家不足，无法投票")
@@ -387,12 +425,15 @@ def voting_phase(state: GameContext) -> GameContext:
 
 def elimination(state: GameContext) -> GameContext:
     """放逐结算"""
+    logger.info(">>> 进入放逐结算阶段")
     game_state = state["game_state"]
     game_state.day_phase = DayActionPhase.ELIMINATION
     print("\n--- 放逐结算 ---")
 
     # 统计票数
     vote_counts = game_state.votes.copy() if game_state.votes else {}
+
+    logger.debug(f"投票统计: {vote_counts}")
 
     if not vote_counts:
         print("本轮无投票")
@@ -408,6 +449,7 @@ def elimination(state: GameContext) -> GameContext:
     eliminated_id = None
     if len(tied_players) > 1:
         print(f"平票！最高票数: {max_votes}，平票玩家: {len(tied_players)}人")
+        logger.info(f"平票: {len(tied_players)} 人各 {max_votes} 票，随机选择")
         # 随机选择
         import random
         eliminated_id = random.choice(tied_players)
@@ -420,6 +462,7 @@ def elimination(state: GameContext) -> GameContext:
     # 执行放逐
     if eliminated_id:
         eliminated = game_state.get_player(eliminated_id)
+        logger.info(f"放逐结算: {eliminated.name} ({eliminated.role.value}) 被放逐")
         game_state.kill_player(eliminated_id)
 
         # 检查是否是猎人被投出
@@ -464,6 +507,7 @@ def hunter_day_action(state: GameContext) -> GameContext:
                 target = game_state.get_player(target_id)
                 game_state.hunter_shoot_target = target_id
                 print(f"猎人射击了 [{target.name}]")
+                game_state.kill_player(target_id)  # 标记目标玩家死亡
 
     # 重置猎人状态
     game_state.hunter_voted_out = False
@@ -471,14 +515,24 @@ def hunter_day_action(state: GameContext) -> GameContext:
 
 def check_win(state: GameContext) -> GameContext:
     """检查胜利条件"""
+    logger.info(">>> 检查胜利条件")
     game_state = state["game_state"]
     winner = game_state.check_win_condition()
+
+    # 记录当前存活状态
+    alive_players = game_state.get_alive_players()
+    werewolves = [p for p in alive_players if p.is_werewolf]
+    goods = [p for p in alive_players if not p.is_werewolf]
+    logger.debug(f"存活: 狼人={len(werewolves)}, 好人={len(goods)}")
+
     if winner:
         game_state.winner = winner
         game_state.game_over = True
         print(f"\n游戏结束！{winner.value}阵营获胜！")
+        logger.info(f"===== 游戏结束: {winner.value} 阵营获胜 =====")
     else:
         # 进入下一夜
+        logger.info(f"第 {game_state.day_number} 天结束，进入第 {game_state.day_number + 1} 天")
         game_state.day_number += 1
         game_state.phase = Phase.NIGHT
         game_state.night_phase = NightActionPhase.WEREWOLF
