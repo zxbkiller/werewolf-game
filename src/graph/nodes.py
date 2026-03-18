@@ -1,16 +1,14 @@
 from typing import Dict, Any, Optional
-import logging
 
-from src.game_state import GameState
-from src.player import Player
-from src.role import Phase, NightActionPhase, DayActionPhase, Role
 from src.logging_config import get_logger
+from src.role import Phase, NightActionPhase, DayActionPhase, Role
 
 # 创建模块日志器
 logger = get_logger(__name__)
 
 # 定义游戏状态字典类型
 GameContext = Dict[str, Any]
+
 
 def init_game(state: GameContext) -> GameContext:
     """初始化游戏"""
@@ -25,9 +23,8 @@ def init_game(state: GameContext) -> GameContext:
 
     logger.info(f"游戏初始化完成: 第 {game_state.day_number} 天, {game_state.phase.value} 阶段")
     logger.debug(f"玩家列表: {[p.name for p in game_state.players]}")
-
-    print(f"\n=== 第 {game_state.day_number} 天晚上 ===")
     return state
+
 
 def werewolf_action(state: GameContext) -> GameContext:
     """狼人行动阶段"""
@@ -100,6 +97,7 @@ def werewolf_action(state: GameContext) -> GameContext:
 
     return state
 
+
 def seer_action(state: GameContext) -> GameContext:
     """预言家行动阶段"""
     logger.info(">>> 进入预言家查验阶段")
@@ -165,6 +163,7 @@ def seer_action(state: GameContext) -> GameContext:
         }
 
     return state
+
 
 def witch_action(state: GameContext) -> GameContext:
     """女巫行动阶段"""
@@ -247,6 +246,7 @@ def witch_action(state: GameContext) -> GameContext:
 
     return state
 
+
 def hunter_night_action(state: GameContext) -> GameContext:
     """猎人夜间射击阶段（条件触发）"""
     from src.ui.console import ConsoleInterface
@@ -289,6 +289,7 @@ def hunter_night_action(state: GameContext) -> GameContext:
     game_state.hunter_killed_by_poison = False
     return state
 
+
 def night_settlement(state: GameContext) -> GameContext:
     """夜间结算"""
     logger.info(">>> 进入夜间结算阶段")
@@ -328,6 +329,7 @@ def night_settlement(state: GameContext) -> GameContext:
     logger.info(f"夜间结算完成: 共 {len(killed_players)} 人死亡")
     return state
 
+
 def day_phase_start(state: GameContext) -> GameContext:
     """白天阶段开始"""
     logger.info(f">>> 进入第 {state['game_state'].day_number} 天白天阶段")
@@ -336,6 +338,7 @@ def day_phase_start(state: GameContext) -> GameContext:
     game_state.day_phase = DayActionPhase.DEATH_ANNOUNCEMENT
     print(f"\n=== 第 {game_state.day_number} 天白天 ===")
     return state
+
 
 def death_announcement(state: GameContext) -> GameContext:
     """死亡宣布"""
@@ -352,6 +355,7 @@ def death_announcement(state: GameContext) -> GameContext:
                 print(f"[{player.name}] ({player.role.value}) 死亡")
 
     return state
+
 
 def voting_phase(state: GameContext) -> GameContext:
     """投票阶段"""
@@ -423,6 +427,7 @@ def voting_phase(state: GameContext) -> GameContext:
 
     return state
 
+
 def elimination(state: GameContext) -> GameContext:
     """放逐结算"""
     logger.info(">>> 进入放逐结算阶段")
@@ -474,6 +479,7 @@ def elimination(state: GameContext) -> GameContext:
 
     return state
 
+
 def hunter_day_action(state: GameContext) -> GameContext:
     """猎人白天射击（条件触发）"""
     from src.ui.console import ConsoleInterface
@@ -513,6 +519,7 @@ def hunter_day_action(state: GameContext) -> GameContext:
     game_state.hunter_voted_out = False
     return state
 
+
 def check_win(state: GameContext) -> GameContext:
     """检查胜利条件"""
     logger.info(">>> 检查胜利条件")
@@ -550,10 +557,12 @@ import random
 _llm_client = None
 _personality_cache = {}
 
+
 def set_llm_client(client: LLMClient):
     """设置全局 LLM 客户端"""
     global _llm_client
     _llm_client = client
+
 
 def get_or_create_personality(player_id: int) -> Personality:
     """获取或创建玩家性格（使用 player_id 作为种子）"""
@@ -561,6 +570,7 @@ def get_or_create_personality(player_id: int) -> Personality:
         random.seed(player_id)
         _personality_cache[player_id] = Personality.random()
     return _personality_cache[player_id]
+
 
 def generate_ai_speech(player, game_state) -> str:
     """生成 AI 玩家发言"""
@@ -592,6 +602,7 @@ def generate_ai_speech(player, game_state) -> str:
         print(f"AI 生成发言失败: {e}")
         return "（AI 发言生成失败）"
 
+
 def generate_ai_decision(player, game_state, action_type: str) -> Optional[int]:
     """生成 AI 决策"""
     if _llm_client is None:
@@ -619,6 +630,7 @@ def generate_ai_decision(player, game_state, action_type: str) -> Optional[int]:
     except Exception as e:
         print(f"AI 生成决策失败: {e}")
         return None
+
 
 # 修改发言阶段节点
 def speech_phase(state: GameContext) -> GameContext:

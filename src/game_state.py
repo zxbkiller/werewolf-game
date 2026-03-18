@@ -85,7 +85,10 @@ class GameState:
 
         for i in range(6):
             role = roles[i]
+            # 只将第一个匹配用户角色的玩家设为用户，避免多个相同角色都被设为用户
             is_user = (user_role is not None and role == user_role)
+            if is_user:
+                user_role = None  # 重置，防止后续相同角色也被设为用户
             player = Player(id=i+1, name=names[i], role=role, is_user=is_user)
             self.players.append(player)
 

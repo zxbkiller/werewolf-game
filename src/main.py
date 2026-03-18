@@ -62,6 +62,9 @@ def main():
     llm_client = init_llm_client()
     if llm_client:
         logger.info("LLM 客户端初始化成功")
+        # 设置全局 LLM 客户端供节点使用
+        from src.graph.nodes import set_llm_client
+        set_llm_client(llm_client)
     else:
         logger.info("使用 Mock 模式运行")
 
